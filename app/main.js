@@ -2,12 +2,32 @@
 const readline = require("readline");
 const path = require("path");
 const fs = require("fs");
+const { spawn } = require("child_process");
 
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout,
   prompt: "$ ",
 });
+
+// Helper function to find executable in PATH
+function findExecutable(command) {
+  const pathDirs = process.env.PATH.split(path.delimiter);
+
+  for (const dir of pathDirs) {
+    const fullPath = path.join(dir, command);
+
+    try {
+      fs.accessSync(fullPath, fs.constants.X_OK);
+      return fullPath;
+    } catch (e) {
+      // File doesn't exist or not executable, continue
+    }
+  }
+
+  return null;
+}
+
 rl.prompt();
 
 // Handle each line of input
@@ -22,6 +42,7 @@ rl.on("line", (command) => {
   // Echo builtin
   else if (command.startsWith("echo ")) {
     console.log(command.slice(5));
+    rl.prompt();
   }
 
   // Type builtin
@@ -33,33 +54,32 @@ rl.on("line", (command) => {
       console.log(`${arg} is a shell builtin`);
     } else {
       // Search PATH for executable
-      const pathDirs = process.env.PATH.split(path.delimiter);
-      let found = false;
-
-      for (const dir of pathDirs) {
-        const fullPath = path.join(dir, arg);
-
-        try {
-          // Check if file exists and is executable
-          fs.accessSync(fullPath, fs.constants.X_OK);
-          console.log(`${arg} is ${fullPath}`);
-          found = true;
-          break;
-        } catch (e) {
-          // File doesn't exist or not executable, continue
-        }
-      }
-
-      if (!found) {
+      const fullPath = findExecutable(arg);
+      if (fullPath) {
+        console.log(`${arg} is ${fullPath}`);
+      } else {
         console.log(`${arg}: not found`);
       }
     }
+    rl.prompt();
   }
 
-  // Unknown command
+  // External command
   else {
-    console.log(`${command}: command not found`);
-  }
+    const args = command.split(" ");
+    const cmd = args[0];
+    const cmdArgs = args.slice(1);
 
-  rl.prompt();
+    const fullPath = findExecutable(cmd);
+    if (fullPath) {
+      // Spawn the process with the command name (not full path) and arguments
+      const child = spawn(cmd, cmdArgs, { stdio: "inherit" });
+      child.on("close", () => {
+        rl.prompt();
+      });
+    } else {
+      console.log(`${command}: command not found`);
+      rl.prompt();
+    }
+  }
 });
