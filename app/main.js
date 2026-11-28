@@ -10,16 +10,24 @@ const builtins = ["echo", "exit"];
 
 // Completer function for tab completion
 function completer(line) {
-  const completions = builtins.filter(cmd => cmd.startsWith(line));
+  // Get builtin completions
+  const builtinCompletions = builtins.filter(cmd => cmd.startsWith(line));
 
-  if (completions.length === 0) {
+  // Get executable completions from PATH
+  const executables = getExecutablesFromPath();
+  const executableCompletions = executables.filter(cmd => cmd.startsWith(line));
+
+  // Combine both lists
+  const allCompletions = [...builtinCompletions, ...executableCompletions];
+
+  if (allCompletions.length === 0) {
     // No matches - ring bell and leave input unchanged
     process.stdout.write("\x07");
     return [[], line];
   }
 
   // Add trailing space to completions
-  const completionsWithSpace = completions.map(cmd => cmd + " ");
+  const completionsWithSpace = allCompletions.map(cmd => cmd + " ");
   return [completionsWithSpace, line];
 }
 
@@ -46,6 +54,31 @@ function findExecutable(command) {
   }
 
   return null;
+}
+
+// Get all executables from PATH
+function getExecutablesFromPath() {
+  const executables = [];
+  const pathDirs = process.env.PATH.split(path.delimiter);
+
+  for (const dir of pathDirs) {
+    try {
+      const files = fs.readdirSync(dir);
+      for (const file of files) {
+        const fullPath = path.join(dir, file);
+        try {
+          fs.accessSync(fullPath, fs.constants.X_OK);
+          executables.push(file);
+        } catch (e) {
+          // Not executable, skip
+        }
+      }
+    } catch (e) {
+      // Directory doesn't exist, skip
+    }
+  }
+
+  return executables;
 }
 
 // Parse command line with single, double quote, and backslash support
