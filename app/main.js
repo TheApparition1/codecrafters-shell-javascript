@@ -83,6 +83,8 @@ function parseCommand(command) {
 function parseCommandWithRedirect(command) {
   let outputFile = null;
   let errorFile = null;
+  let appendOutput = false;
+  let appendError = false;
   let commandPart = command;
   let inSingleQuotes = false;
   let inDoubleQuotes = false;
@@ -95,10 +97,11 @@ function parseCommandWithRedirect(command) {
     } else if (char === '"' && !inSingleQuotes) {
       inDoubleQuotes = !inDoubleQuotes;
     } else if (!inSingleQuotes && !inDoubleQuotes) {
-      // Check for >, 1>, or 2> outside quotes
+      // Check for >, >>, 1>, 1>>, 2>, or 2>> outside quotes
       if (char === ">") {
         let startIndex = i;
         let redirectType = "stdout";
+        let isAppend = false;
 
         // Check if it's 1> or 2>
         if (i > 0 && command[i - 1] === "1") {
@@ -109,14 +112,22 @@ function parseCommandWithRedirect(command) {
           redirectType = "stderr";
         }
 
+        // Check if it's >> (append)
+        if (i + 1 < command.length && command[i + 1] === ">") {
+          isAppend = true;
+          i++; // Skip the second >
+        }
+
         const afterRedirect = command.slice(i + 1).trim();
         const afterArgs = parseCommand(afterRedirect);
         const filePath = afterArgs[0] || null;
 
         if (redirectType === "stdout") {
           outputFile = filePath;
+          appendOutput = isAppend;
         } else {
           errorFile = filePath;
+          appendError = isAppend;
         }
 
         // Remove the redirect part from command
@@ -129,7 +140,9 @@ function parseCommandWithRedirect(command) {
   return {
     args: parseCommand(commandPart),
     outputFile: outputFile,
-    errorFile: errorFile
+    errorFile: errorFile,
+    appendOutput: appendOutput,
+    appendError: appendError
   };
 }
 
@@ -146,18 +159,26 @@ rl.on("line", (command) => {
 
   // Echo builtin
   else if (command.startsWith("echo ")) {
-    const { args, outputFile, errorFile } = parseCommandWithRedirect(command.slice(5));
+    const { args, outputFile, errorFile, appendOutput, appendError } = parseCommandWithRedirect(command.slice(5));
     const output = args.join(" ");
 
     if (outputFile) {
-      fs.writeFileSync(outputFile, output + "\n");
+      if (appendOutput) {
+        fs.appendFileSync(outputFile, output + "\n");
+      } else {
+        fs.writeFileSync(outputFile, output + "\n");
+      }
     } else {
       console.log(output);
     }
 
     // Echo doesn't produce stderr, but create the file if specified
     if (errorFile) {
-      fs.writeFileSync(errorFile, "");
+      if (appendError) {
+        fs.appendFileSync(errorFile, "");
+      } else {
+        fs.writeFileSync(errorFile, "");
+      }
     }
     rl.prompt();
   }
@@ -208,7 +229,7 @@ rl.on("line", (command) => {
 
   // External command
   else {
-    const { args, outputFile, errorFile } = parseCommandWithRedirect(command);
+    const { args, outputFile, errorFile, appendOutput, appendError } = parseCommandWithRedirect(command);
     const cmd = args[0];
     const cmdArgs = args.slice(1);
 
@@ -219,15 +240,17 @@ rl.on("line", (command) => {
       const fileStreams = [];
 
       if (outputFile) {
-        // Redirect stdout to file
-        const fileStream = fs.openSync(outputFile, "w");
+        // Redirect stdout to file (append or overwrite)
+        const flags = appendOutput ? "a" : "w";
+        const fileStream = fs.openSync(outputFile, flags);
         stdioConfig[1] = fileStream;
         fileStreams.push(fileStream);
       }
 
       if (errorFile) {
-        // Redirect stderr to file
-        const fileStream = fs.openSync(errorFile, "w");
+        // Redirect stderr to file (append or overwrite)
+        const flags = appendError ? "a" : "w";
+        const fileStream = fs.openSync(errorFile, flags);
         stdioConfig[2] = fileStream;
         fileStreams.push(fileStream);
       }
