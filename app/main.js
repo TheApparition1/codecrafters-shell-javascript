@@ -80,7 +80,18 @@ function completer(line) {
       lastLine = line;
       return [[match.name + suffix], prefix];
     } else {
-      // Multiple matches - bell on first press, list on subsequent presses
+      // Multiple matches - first try to extend to the longest common prefix
+      const lcp = longestCommonPrefix(fileCompletions.map(m => m.name));
+
+      if (lcp.length > prefix.length) {
+        // LCP extends the input - complete to it (no trailing space or slash)
+        tabPressCount = 0;
+        lastCompletions = [];
+        lastLine = line;
+        return [[lcp], prefix];
+      }
+
+      // LCP doesn't extend the input - bell on first press, list on subsequent
       tabPressCount++;
 
       if (tabPressCount === 1) {
