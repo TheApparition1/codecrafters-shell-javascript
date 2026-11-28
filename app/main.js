@@ -25,12 +25,19 @@ function longestCommonPrefix(strings) {
   return prefix;
 }
 
-// Get files in the current directory matching a prefix
+// Get files matching a prefix, supporting nested paths (e.g. "path/to/f")
 function getFileCompletions(prefix) {
+  // Split at the last '/' into directory path and filename prefix
+  const lastSlashIndex = prefix.lastIndexOf("/");
+  const dirPath = lastSlashIndex === -1 ? "." : prefix.slice(0, lastSlashIndex);
+  const namePrefix = lastSlashIndex === -1 ? prefix : prefix.slice(lastSlashIndex + 1);
+  const dirPrefix = lastSlashIndex === -1 ? "" : prefix.slice(0, lastSlashIndex + 1);
+
   try {
-    return fs.readdirSync(process.cwd())
-      .filter(file => file.startsWith(prefix))
-      .sort();
+    return fs.readdirSync(path.resolve(process.cwd(), dirPath))
+      .filter(file => file.startsWith(namePrefix))
+      .sort()
+      .map(file => dirPrefix + file);
   } catch (e) {
     return [];
   }
