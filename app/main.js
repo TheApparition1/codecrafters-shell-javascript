@@ -40,10 +40,10 @@ function completer(line) {
     lastCompletions = [];
     result = [[], line];
   } else if (allCompletions.length === 1) {
-    // Single completion - return without space, readline adds it automatically
+    // Single completion - complete it with trailing space
     tabPressCount = 0;
     lastCompletions = [];
-    result = [[allCompletions[0]], line];
+    result = [[allCompletions[0] + " "], line];
   } else {
     // Multiple completions
     tabPressCount++;
