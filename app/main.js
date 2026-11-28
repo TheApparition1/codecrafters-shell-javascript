@@ -8,14 +8,12 @@ const rl = readline.createInterface({
 
 rl.prompt();
 
-rl.on('line', (command) => {
+rl.on("line", (command) => {
   if (command === "exit") {
     rl.close();
     return;
   }
-})
 
-rl.on("line", (command) => {
   console.log(`${command}: command not found`);
   rl.prompt();
-})
+});
