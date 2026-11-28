@@ -6,7 +6,7 @@ const os = require("os");
 const { spawn } = require("child_process");
 
 // Builtin commands for completion
-const builtins = ["echo", "exit", "type", "pwd", "cd"];
+const builtins = ["echo", "exit", "type", "pwd", "cd", "complete"];
 
 // State for tracking tab presses
 let lastLine = "";
@@ -381,7 +381,7 @@ rl.on("line", (command) => {
     const arg = command.slice(5);
 
     // Check if builtin
-    if (["echo", "exit", "type", "pwd", "cd"].includes(arg)) {
+    if (["echo", "exit", "type", "pwd", "cd", "complete"].includes(arg)) {
       console.log(`${arg} is a shell builtin`);
     } else {
       // Search PATH for executable
