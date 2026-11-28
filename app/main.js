@@ -2,6 +2,7 @@
 const readline = require("readline");
 const path = require("path");
 const fs = require("fs");
+const os = require("os");
 const { spawn } = require("child_process");
 
 const rl = readline.createInterface({
@@ -72,14 +73,19 @@ rl.on("line", (command) => {
 
   // Cd builtin
   else if (command.startsWith("cd ")) {
-    const dir = command.slice(3);
+    let dir = command.slice(3);
 
     try {
+      // Expand ~ to home directory
+      if (dir === "~" || dir.startsWith("~/")) {
+        dir = dir.replace("~", os.homedir());
+      }
+
       // Resolve relative paths and change directory
       const resolvedPath = path.resolve(dir);
       process.chdir(resolvedPath);
     } catch (e) {
-      console.log(`cd: ${dir}: No such file or directory`);
+      console.log(`cd: ${command.slice(3)}: No such file or directory`);
     }
     rl.prompt();
   }
