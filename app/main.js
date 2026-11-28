@@ -78,9 +78,10 @@ function getFileCompletions(prefix) {
 // Expand $VAR references in argument lists using shellVariables
 function expandVariables(args) {
   return args.map(arg =>
-    arg.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (match, name) =>
-      shellVariables[name] !== undefined ? shellVariables[name] : ""
-    )
+    arg.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (match, braced, plain) => {
+      const name = braced !== undefined ? braced : plain;
+      return shellVariables[name] !== undefined ? shellVariables[name] : "";
+    })
   );
 }
 
