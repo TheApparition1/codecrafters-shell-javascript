@@ -23,6 +23,17 @@ const jobs = {};
 const commandHistory = [];
 let historyAppendedCount = 0;
 
+// Load history from HISTFILE on startup
+if (process.env.HISTFILE) {
+  try {
+    fs.readFileSync(process.env.HISTFILE, "utf8")
+      .split(/\r?\n/)
+      .filter(line => line.length > 0)
+      .forEach(line => commandHistory.push(line));
+    historyAppendedCount = commandHistory.length;
+  } catch (e) {}
+}
+
 // Longest common prefix of a list of strings
 function longestCommonPrefix(strings) {
   if (strings.length === 0) return "";
