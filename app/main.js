@@ -50,7 +50,7 @@ rl.on("line", (command) => {
     const arg = command.slice(5);
 
     // Check if builtin
-    if (["echo", "exit", "type"].includes(arg)) {
+    if (["echo", "exit", "type", "pwd"].includes(arg)) {
       console.log(`${arg} is a shell builtin`);
     } else {
       // Search PATH for executable
@@ -61,6 +61,12 @@ rl.on("line", (command) => {
         console.log(`${arg}: not found`);
       }
     }
+    rl.prompt();
+  }
+
+  // Pwd builtin
+  else if (command === "pwd") {
+    console.log(process.cwd());
     rl.prompt();
   }
 
