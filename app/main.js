@@ -5,10 +5,20 @@ const fs = require("fs");
 const os = require("os");
 const { spawn } = require("child_process");
 
+// Builtin commands for completion
+const builtins = ["echo", "exit"];
+
+// Completer function for tab completion
+function completer(line) {
+  const completions = builtins.filter(cmd => cmd.startsWith(line));
+  return [completions, line];
+}
+
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout,
   prompt: "$ ",
+  completer: completer
 });
 
 // Helper function to find executable in PATH
