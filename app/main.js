@@ -25,12 +25,58 @@ function longestCommonPrefix(strings) {
   return prefix;
 }
 
+// Get files in the current directory matching a prefix
+function getFileCompletions(prefix) {
+  try {
+    return fs.readdirSync(process.cwd())
+      .filter(file => file.startsWith(prefix))
+      .sort();
+  } catch (e) {
+    return [];
+  }
+}
+
 // Completer function for tab completion
 function completer(line) {
   // Reset tab press count if line changed
   if (line !== lastLine) {
     tabPressCount = 0;
     lastCompletions = [];
+  }
+
+  // If the line contains a space, complete the last word as a filename
+  const lastSpaceIndex = line.lastIndexOf(" ");
+  if (lastSpaceIndex !== -1) {
+    const prefix = line.slice(lastSpaceIndex + 1);
+    const fileCompletions = getFileCompletions(prefix);
+
+    if (fileCompletions.length === 0) {
+      process.stdout.write("\x07");
+      tabPressCount = 0;
+      lastCompletions = [];
+      lastLine = line;
+      return [[], line];
+    } else if (fileCompletions.length === 1) {
+      // Single match - complete with trailing space
+      tabPressCount = 0;
+      lastCompletions = [];
+      lastLine = line;
+      return [[fileCompletions[0] + " "], prefix];
+    } else {
+      // Multiple matches - complete to longest common prefix if it extends
+      const lcp = longestCommonPrefix(fileCompletions);
+      if (lcp.length > prefix.length) {
+        tabPressCount = 0;
+        lastCompletions = [];
+        lastLine = line;
+        return [[lcp], prefix];
+      }
+      process.stdout.write("\x07");
+      tabPressCount = 0;
+      lastCompletions = [];
+      lastLine = line;
+      return [[], line];
+    }
   }
 
   // Get builtin completions
