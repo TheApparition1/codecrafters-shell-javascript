@@ -8,8 +8,19 @@ const { spawn } = require("child_process");
 // Builtin commands for completion
 const builtins = ["echo", "exit"];
 
+// State for tracking tab presses
+let lastLine = "";
+let tabPressCount = 0;
+let lastCompletions = [];
+
 // Completer function for tab completion
 function completer(line) {
+  // Reset tab press count if line changed
+  if (line !== lastLine) {
+    tabPressCount = 0;
+    lastCompletions = [];
+  }
+
   // Get builtin completions
   const builtinCompletions = builtins.filter(cmd => cmd.startsWith(line));
 
@@ -17,18 +28,42 @@ function completer(line) {
   const executables = getExecutablesFromPath();
   const executableCompletions = executables.filter(cmd => cmd.startsWith(line));
 
-  // Combine both lists
-  const allCompletions = [...builtinCompletions, ...executableCompletions];
+  // Combine both lists and sort alphabetically
+  const allCompletions = [...builtinCompletions, ...executableCompletions].sort();
+
+  let result;
 
   if (allCompletions.length === 0) {
     // No matches - ring bell and leave input unchanged
     process.stdout.write("\x07");
-    return [[], line];
+    tabPressCount = 0;
+    lastCompletions = [];
+    result = [[], line];
+  } else if (allCompletions.length === 1) {
+    // Single completion - complete it with trailing space
+    tabPressCount = 0;
+    lastCompletions = [];
+    result = [[allCompletions[0] + " "], line];
+  } else {
+    // Multiple completions
+    tabPressCount++;
+
+    if (tabPressCount === 1) {
+      // First tab press - ring bell
+      process.stdout.write("\x07");
+      lastCompletions = allCompletions;
+      result = [[], line];
+    } else {
+      // Second or subsequent tab press - show all completions
+      lastCompletions = allCompletions;
+      const completionsStr = allCompletions.join("  ");
+      process.stdout.write("\n" + completionsStr + "\n");
+      result = [[], line];
+    }
   }
 
-  // Add trailing space to completions
-  const completionsWithSpace = allCompletions.map(cmd => cmd + " ");
-  return [completionsWithSpace, line];
+  lastLine = line;
+  return result;
 }
 
 const rl = readline.createInterface({
@@ -202,6 +237,10 @@ rl.prompt();
 
 // Handle each line of input
 rl.on("line", (command) => {
+  // Reset tab completion state
+  tabPressCount = 0;
+  lastCompletions = [];
+  lastLine = "";
 
   // Exit builtin
   if (command === "exit") {
