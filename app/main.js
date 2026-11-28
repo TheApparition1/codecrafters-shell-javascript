@@ -57,7 +57,8 @@ function completer(line) {
       // Second or subsequent tab press - show all completions
       lastCompletions = allCompletions;
       const completionsStr = allCompletions.join("  ");
-      process.stdout.write("\n" + completionsStr + "\n");
+      // Print completions, then re-display prompt with original line
+      process.stdout.write("\n" + completionsStr + "\n$ " + line);
       result = [[], line];
     }
   }
