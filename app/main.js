@@ -26,18 +26,26 @@ function longestCommonPrefix(strings) {
 }
 
 // Get files matching a prefix, supporting nested paths (e.g. "path/to/f")
+// Returns array of { name, isDir } where name includes the directory portion
 function getFileCompletions(prefix) {
   // Split at the last '/' into directory path and filename prefix
   const lastSlashIndex = prefix.lastIndexOf("/");
   const dirPath = lastSlashIndex === -1 ? "." : prefix.slice(0, lastSlashIndex);
   const namePrefix = lastSlashIndex === -1 ? prefix : prefix.slice(lastSlashIndex + 1);
   const dirPrefix = lastSlashIndex === -1 ? "" : prefix.slice(0, lastSlashIndex + 1);
+  const resolvedDir = path.resolve(process.cwd(), dirPath);
 
   try {
-    return fs.readdirSync(path.resolve(process.cwd(), dirPath))
+    return fs.readdirSync(resolvedDir)
       .filter(file => file.startsWith(namePrefix))
       .sort()
-      .map(file => dirPrefix + file);
+      .map(file => {
+        let isDir = false;
+        try {
+          isDir = fs.statSync(path.join(resolvedDir, file)).isDirectory();
+        } catch (e) {}
+        return { name: dirPrefix + file, isDir };
+      });
   } catch (e) {
     return [];
   }
@@ -64,14 +72,16 @@ function completer(line) {
       lastLine = line;
       return [[], line];
     } else if (fileCompletions.length === 1) {
-      // Single match - complete with trailing space
+      // Single match - directories get trailing '/', files get trailing space
+      const match = fileCompletions[0];
+      const suffix = match.isDir ? "/" : " ";
       tabPressCount = 0;
       lastCompletions = [];
       lastLine = line;
-      return [[fileCompletions[0] + " "], prefix];
+      return [[match.name + suffix], prefix];
     } else {
       // Multiple matches - complete to longest common prefix if it extends
-      const lcp = longestCommonPrefix(fileCompletions);
+      const lcp = longestCommonPrefix(fileCompletions.map(m => m.name));
       if (lcp.length > prefix.length) {
         tabPressCount = 0;
         lastCompletions = [];
