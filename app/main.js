@@ -57,6 +57,30 @@ function getFileCompletions(prefix) {
   }
 }
 
+// Produce output for a builtin command running inside a pipeline
+function builtinPipelineOutput(cmd, args) {
+  switch (cmd) {
+    case "echo":
+      return args.join(" ") + "\n";
+    case "pwd":
+      return process.cwd() + "\n";
+    case "type": {
+      const arg = args[0] || "";
+      if (builtins.includes(arg)) return `${arg} is a shell builtin\n`;
+      const fullPath = findExecutable(arg);
+      return fullPath ? `${arg} is ${fullPath}\n` : `${arg}: not found\n`;
+    }
+    case "cd": {
+      let dir = args[0] || "";
+      if (dir === "~" || dir.startsWith("~/")) dir = dir.replace("~", os.homedir());
+      try { process.chdir(path.resolve(dir)); } catch (e) {}
+      return "";
+    }
+    default:
+      return "";
+  }
+}
+
 // Run a registered completer script and return its stdout lines
 function runCompleterScript(scriptPath, args, line) {
   const env = {
@@ -465,7 +489,7 @@ rl.on("line", (line) => {
   }
 
   // Echo builtin
-  else if (command.startsWith("echo ")) {
+  else if (command.startsWith("echo ") && !command.includes("|")) {
     const { args, outputFile, errorFile, appendOutput, appendError } = parseCommandWithRedirect(command.slice(5));
     const output = args.join(" ");
 
@@ -491,7 +515,7 @@ rl.on("line", (line) => {
   }
 
   // Type builtin
-  else if (command.startsWith("type ")) {
+  else if (command.startsWith("type ") && !command.includes("|")) {
     const arg = command.slice(5);
 
     // Check if builtin
@@ -516,7 +540,7 @@ rl.on("line", (line) => {
   }
 
   // Cd builtin
-  else if (command.startsWith("cd ")) {
+  else if (command.startsWith("cd ") && !command.includes("|")) {
     let dir = command.slice(3);
 
     try {
@@ -566,7 +590,7 @@ rl.on("line", (line) => {
   }
 
   // Complete builtin
-  else if (command === "complete" || command.startsWith("complete ")) {
+  else if ((command === "complete" || command.startsWith("complete ")) && !command.includes("|")) {
     const args = parseCommand(command.slice(8).trim());
 
     if (args[0] === "-C" && args[1] && args[2]) {
@@ -592,47 +616,79 @@ rl.on("line", (line) => {
       .map(s => parseCommand(s.trim()))
       .filter(a => a.length > 0);
 
-    const missingStage = stages.find(a => !findExecutable(a[0]));
+    const missingStage = stages.find(a => !builtins.includes(a[0]) && !findExecutable(a[0]));
     if (stages.length === 0 || missingStage) {
       console.log(`${missingStage ? missingStage[0] : command}: command not found`);
       showPrompt();
     } else {
-      // Spawn each stage, piping stdout of one into stdin of the next
-      const children = [];
+      // Execute each stage; builtins run in-process, externals are spawned
+      const externalChildren = [];
+      let prevStream = null;
+      let pendingInput = null;
+
       stages.forEach((args, i) => {
         const isFirst = i === 0;
         const isLast = i === stages.length - 1;
-        const child = spawn(args[0], args.slice(1), {
+        const cmd = args[0];
+        const nextIsBuiltin = i + 1 < stages.length && builtins.includes(stages[i + 1][0]);
+
+        if (builtins.includes(cmd)) {
+          // Builtin stage: produce output synchronously
+          const output = builtinPipelineOutput(cmd, args.slice(1));
+          if (isLast) {
+            process.stdout.write(output);
+          } else {
+            // Buffer output to feed into the next stage's stdin
+            pendingInput = output;
+          }
+          return;
+        }
+
+        const child = spawn(cmd, args.slice(1), {
           stdio: [
-            isFirst ? "inherit" : children[i - 1].stdout,
-            isLast ? "inherit" : "pipe",
+            isFirst ? "inherit" : (pendingInput !== null ? "pipe" : prevStream),
+            isLast ? "inherit" : (nextIsBuiltin ? "ignore" : "pipe"),
             "inherit"
           ]
         });
-        children.push(child);
+        if (pendingInput !== null) {
+          child.stdin.write(pendingInput);
+          child.stdin.end();
+          pendingInput = null;
+        }
+        externalChildren.push(child);
+        if (!isLast && !nextIsBuiltin) {
+          prevStream = child.stdout;
+        }
       });
-
-      const lastChild = children[children.length - 1];
 
       if (isBackground) {
         // Recycle job numbers: 1 if table is empty, else highest id + 1
         const existingIds = Object.keys(jobs).map(Number);
         const jobId = existingIds.length === 0 ? 1 : Math.max(...existingIds) + 1;
-        jobs[jobId] = { id: jobId, pid: children[0].pid, command: command, status: "Running", child: lastChild, exitCode: null };
-        console.log(`[${jobId}] ${children[0].pid}`);
-        lastChild.on("close", (code) => {
+        const jobChild = externalChildren[externalChildren.length - 1] || { exitCode: 0, signalCode: null };
+        jobs[jobId] = { id: jobId, pid: externalChildren.length > 0 ? externalChildren[0].pid : process.pid, command: command, status: "Running", child: jobChild, exitCode: null };
+        console.log(`[${jobId}] ${jobs[jobId].pid}`);
+        jobChild.on("close", (code) => {
           if (jobs[jobId]) {
             jobs[jobId].status = "Done";
             jobs[jobId].exitCode = code;
           }
         });
-        lastChild.on("error", () => {
+        jobChild.on("error", () => {
           if (jobs[jobId]) jobs[jobId].status = "Done";
         });
         showPrompt();
+      } else if (externalChildren.length === 0) {
+        showPrompt();
       } else {
-        lastChild.on("close", () => {
-          showPrompt();
+        // Wait for all external commands in the pipeline to finish
+        let remaining = externalChildren.length;
+        externalChildren.forEach(child => {
+          child.on("close", () => {
+            remaining--;
+            if (remaining === 0) showPrompt();
+          });
         });
       }
     }
