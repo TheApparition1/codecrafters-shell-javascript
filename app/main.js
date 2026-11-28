@@ -18,7 +18,6 @@ const completionSpecs = {};
 
 // Background job tracking
 const jobs = {};
-let nextJobId = 1;
 
 // Longest common prefix of a list of strings
 function longestCommonPrefix(strings) {
@@ -618,7 +617,9 @@ rl.on("line", (line) => {
 
       if (isBackground) {
         // Run in background: print job info and return to prompt immediately
-        const jobId = nextJobId++;
+        // Recycle job numbers: 1 if table is empty, else highest id + 1
+        const existingIds = Object.keys(jobs).map(Number);
+        const jobId = existingIds.length === 0 ? 1 : Math.max(...existingIds) + 1;
         jobs[jobId] = { id: jobId, pid: child.pid, command: command, status: "Running", child: child, exitCode: null };
         console.log(`[${jobId}] ${child.pid}`);
         child.on("close", (code) => {
