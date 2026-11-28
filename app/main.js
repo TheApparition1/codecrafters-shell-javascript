@@ -11,7 +11,9 @@ const builtins = ["echo", "exit"];
 // Completer function for tab completion
 function completer(line) {
   const completions = builtins.filter(cmd => cmd.startsWith(line));
-  return [completions, line];
+  // Add trailing space to completions
+  const completionsWithSpace = completions.map(cmd => cmd + " ");
+  return [completionsWithSpace, line];
 }
 
 const rl = readline.createInterface({
