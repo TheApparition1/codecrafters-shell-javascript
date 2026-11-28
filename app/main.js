@@ -75,6 +75,15 @@ function getFileCompletions(prefix) {
   }
 }
 
+// Expand $VAR references in argument lists using shellVariables
+function expandVariables(args) {
+  return args.map(arg =>
+    arg.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (match, name) =>
+      shellVariables[name] !== undefined ? shellVariables[name] : ""
+    )
+  );
+}
+
 // Produce output for a builtin command running inside a pipeline
 function builtinPipelineOutput(cmd, args) {
   switch (cmd) {
@@ -533,7 +542,7 @@ rl.on("line", (line) => {
   // Echo builtin
   else if (command.startsWith("echo ") && !command.includes("|")) {
     const { args, outputFile, errorFile, appendOutput, appendError } = parseCommandWithRedirect(command.slice(5));
-    const output = args.join(" ");
+    const output = expandVariables(args).join(" ");
 
     if (outputFile) {
       if (appendOutput) {
@@ -558,7 +567,7 @@ rl.on("line", (line) => {
 
   // Type builtin
   else if (command.startsWith("type ") && !command.includes("|")) {
-    const arg = command.slice(5);
+    const arg = expandVariables([command.slice(5)])[0];
 
     // Check if builtin
     if (["echo", "exit", "type", "pwd", "cd", "complete", "jobs", "history", "declare"].includes(arg)) {
@@ -734,7 +743,7 @@ rl.on("line", (line) => {
   // Pipeline (external commands joined by |)
   else if (command.includes("|")) {
     const stages = command.split("|")
-      .map(s => parseCommand(s.trim()))
+      .map(s => expandVariables(parseCommand(s.trim())))
       .filter(a => a.length > 0);
 
     const missingStage = stages.find(a => !builtins.includes(a[0]) && !findExecutable(a[0]));
@@ -818,7 +827,8 @@ rl.on("line", (line) => {
 
   // External command
   else {
-    const { args, outputFile, errorFile, appendOutput, appendError } = parseCommandWithRedirect(command);
+    const { args: rawArgs, outputFile, errorFile, appendOutput, appendError } = parseCommandWithRedirect(command);
+    const args = expandVariables(rawArgs);
     const cmd = args[0];
     const cmdArgs = args.slice(1);
 
