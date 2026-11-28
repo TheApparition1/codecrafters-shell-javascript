@@ -567,9 +567,11 @@ rl.on("line", (line) => {
   }
 
   // History builtin - list previously executed commands
-  else if (command === "history") {
-    commandHistory.forEach((cmd, index) => {
-      console.log(`${String(index + 1).padStart(5)}  ${cmd}`);
+  else if (command === "history" || /^history \d+$/.test(command)) {
+    const limit = command === "history" ? commandHistory.length : parseInt(command.split(" ")[1], 10);
+    const start = Math.max(0, commandHistory.length - limit);
+    commandHistory.slice(start).forEach((cmd, index) => {
+      console.log(`${String(start + index + 1).padStart(5)}  ${cmd}`);
     });
     showPrompt();
   }
