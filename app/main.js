@@ -16,6 +16,10 @@ let lastCompletions = [];
 // Registered completion specifications: command -> { flag, value }
 const completionSpecs = {};
 
+// Background job tracking
+const jobs = {};
+let nextJobId = 1;
+
 // Longest common prefix of a list of strings
 function longestCommonPrefix(strings) {
   if (strings.length === 0) return "";
@@ -403,11 +407,20 @@ function parseCommandWithRedirect(command) {
 rl.prompt();
 
 // Handle each line of input
-rl.on("line", (command) => {
+rl.on("line", (line) => {
+  let command = line;
+
   // Reset tab completion state
   tabPressCount = 0;
   lastCompletions = [];
   lastLine = "";
+
+  // Check for trailing & (background execution)
+  let isBackground = false;
+  if (/(^|\s)&\s*$/.test(command)) {
+    isBackground = true;
+    command = command.replace(/\s*&\s*$/, "").trim();
+  }
 
   // Exit builtin
   if (command === "exit") {
@@ -540,11 +553,27 @@ rl.on("line", (command) => {
       }
 
       const child = spawn(cmd, cmdArgs, { stdio: stdioConfig });
-      child.on("close", () => {
-        // Close all file streams
-        fileStreams.forEach(stream => fs.closeSync(stream));
+
+      if (isBackground) {
+        // Run in background: print job info and return to prompt immediately
+        const jobId = nextJobId++;
+        jobs[jobId] = { id: jobId, pid: child.pid, command: command, status: "Running" };
+        console.log(`[${jobId}] ${child.pid}`);
+        child.on("close", (code) => {
+          if (jobs[jobId]) jobs[jobId].status = "Done";
+          fileStreams.forEach(stream => fs.closeSync(stream));
+        });
+        child.on("error", () => {
+          if (jobs[jobId]) jobs[jobId].status = "Done";
+        });
         rl.prompt();
-      });
+      } else {
+        child.on("close", () => {
+          // Close all file streams
+          fileStreams.forEach(stream => fs.closeSync(stream));
+          rl.prompt();
+        });
+      }
     } else {
       console.log(`${command}: command not found`);
       rl.prompt();
