@@ -498,19 +498,34 @@ rl.on("line", (line) => {
     rl.prompt();
   }
 
-  // Jobs builtin - list running background jobs
+  // Jobs builtin - list jobs, reaping completed ones
   else if (command === "jobs") {
-    const runningJobs = Object.values(jobs)
-      .filter(job => job.status === "Running")
-      .sort((a, b) => a.id - b.id);
+    const allJobs = Object.values(jobs).sort((a, b) => a.id - b.id);
 
-    runningJobs.forEach((job, index) => {
+    // Refresh statuses from child process state
+    for (const job of allJobs) {
+      if (job.status === "Running" && job.child &&
+          (job.child.exitCode !== null || job.child.signalCode !== null)) {
+        job.status = "Done";
+      }
+    }
+
+    // Show running jobs and Done jobs not yet displayed, then remove Done jobs
+    const jobsToShow = allJobs.filter(job => job.status === "Running" || job.status === "Done");
+
+    jobsToShow.forEach((job, index) => {
       // Most recent job gets '+', second most recent gets '-', others get ' '
       let marker = " ";
-      if (index === runningJobs.length - 1) marker = "+";
-      else if (index === runningJobs.length - 2) marker = "-";
-      console.log(`[${job.id}]${marker}  ${job.status.padEnd(24)}${job.command} &`);
+      if (index === jobsToShow.length - 1) marker = "+";
+      else if (index === jobsToShow.length - 2) marker = "-";
+      const suffix = job.status === "Running" ? " &" : "";
+      console.log(`[${job.id}]${marker}  ${job.status.padEnd(24)}${job.command}${suffix}`);
     });
+
+    // Remove completed jobs from the table
+    for (const job of allJobs) {
+      if (job.status === "Done") delete jobs[job.id];
+    }
     rl.prompt();
   }
 
@@ -568,10 +583,13 @@ rl.on("line", (line) => {
       if (isBackground) {
         // Run in background: print job info and return to prompt immediately
         const jobId = nextJobId++;
-        jobs[jobId] = { id: jobId, pid: child.pid, command: command, status: "Running" };
+        jobs[jobId] = { id: jobId, pid: child.pid, command: command, status: "Running", child: child, exitCode: null };
         console.log(`[${jobId}] ${child.pid}`);
         child.on("close", (code) => {
-          if (jobs[jobId]) jobs[jobId].status = "Done";
+          if (jobs[jobId]) {
+            jobs[jobId].status = "Done";
+            jobs[jobId].exitCode = code;
+          }
           fileStreams.forEach(stream => fs.closeSync(stream));
         });
         child.on("error", () => {
