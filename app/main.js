@@ -13,6 +13,18 @@ let lastLine = "";
 let tabPressCount = 0;
 let lastCompletions = [];
 
+// Longest common prefix of a list of strings
+function longestCommonPrefix(strings) {
+  if (strings.length === 0) return "";
+  let prefix = strings[0];
+  for (const s of strings) {
+    while (!s.startsWith(prefix)) {
+      prefix = prefix.slice(0, -1);
+    }
+  }
+  return prefix;
+}
+
 // Completer function for tab completion
 function completer(line) {
   // Reset tab press count if line changed
@@ -45,21 +57,31 @@ function completer(line) {
     lastCompletions = [];
     result = [[allCompletions[0] + " "], line];
   } else {
-    // Multiple completions
-    tabPressCount++;
+    // Multiple completions - try to extend to the longest common prefix
+    const lcp = longestCommonPrefix(allCompletions);
 
-    if (tabPressCount === 1) {
-      // First tab press - ring bell
-      process.stdout.write("\x07");
-      lastCompletions = allCompletions;
-      result = [[], line];
+    if (lcp.length > line.length) {
+      // LCP extends the line - complete to it (no trailing space yet)
+      tabPressCount = 0;
+      lastCompletions = [];
+      result = [[lcp], line];
     } else {
-      // Second or subsequent tab press - show all completions
-      lastCompletions = allCompletions;
-      const completionsStr = allCompletions.join("  ");
-      // Print completions, then re-display prompt with original line
-      process.stdout.write("\n" + completionsStr + "\n$ " + line);
-      result = [[], line];
+      // LCP doesn't extend the line - bell on first press, list on second
+      tabPressCount++;
+
+      if (tabPressCount === 1) {
+        // First tab press - ring bell
+        process.stdout.write("\x07");
+        lastCompletions = allCompletions;
+        result = [[], line];
+      } else {
+        // Second or subsequent tab press - show all completions
+        lastCompletions = allCompletions;
+        const completionsStr = allCompletions.join("  ");
+        // Print completions, then re-display prompt with original line
+        process.stdout.write("\n" + completionsStr + "\n$ " + line);
+        result = [[], line];
+      }
     }
   }
 
