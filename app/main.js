@@ -55,11 +55,11 @@ function getFileCompletions(prefix) {
 }
 
 // Run a registered completer script and return its stdout lines
-function runCompleterScript(scriptPath) {
-  let result = spawnSync(scriptPath, [], { encoding: "utf8" });
+function runCompleterScript(scriptPath, args) {
+  let result = spawnSync(scriptPath, args, { encoding: "utf8" });
   if (result.error) {
     // Fall back to running via sh if direct execution fails
-    result = spawnSync("sh", [scriptPath], { encoding: "utf8" });
+    result = spawnSync("sh", [scriptPath, ...args], { encoding: "utf8" });
   }
   if (result.error || result.status !== 0) return [];
   return result.stdout.split(/\r?\n/).filter(line => line.length > 0);
@@ -82,7 +82,10 @@ function completer(line) {
     const commandName = line.slice(0, lastSpaceIndex).trim().split(/\s+/)[0];
     const spec = completionSpecs[commandName];
     if (spec && spec.flag === "-C") {
-      const candidates = runCompleterScript(spec.value)
+      // argv[1]=command, argv[2]=word being completed, argv[3]=previous word
+      const beforePrefix = line.slice(0, lastSpaceIndex).trim().split(/\s+/).filter(w => w.length > 0);
+      const prevWord = beforePrefix.length > 0 ? beforePrefix[beforePrefix.length - 1] : "";
+      const candidates = runCompleterScript(spec.value, [commandName, prefix, prevWord])
         .filter(candidate => candidate.startsWith(prefix));
       const uniqueCandidates = [...new Set(candidates)].sort();
 
