@@ -420,6 +420,16 @@ rl.on("line", (command) => {
     rl.prompt();
   }
 
+  // Complete builtin
+  else if (command === "complete" || command.startsWith("complete ")) {
+    const args = parseCommand(command.slice(8).trim());
+
+    if (args[0] === "-p" && args[1]) {
+      console.log(`complete: ${args[1]}: no completion specification`);
+    }
+    rl.prompt();
+  }
+
   // External command
   else {
     const { args, outputFile, errorFile, appendOutput, appendError } = parseCommandWithRedirect(command);
