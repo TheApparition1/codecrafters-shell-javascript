@@ -82,7 +82,7 @@ function expandVariables(args) {
       const name = braced !== undefined ? braced : plain;
       return shellVariables[name] !== undefined ? shellVariables[name] : "";
     })
-  );
+  ).filter(arg => arg !== "");
 }
 
 // Produce output for a builtin command running inside a pipeline
