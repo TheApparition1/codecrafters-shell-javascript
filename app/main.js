@@ -13,6 +13,9 @@ let lastLine = "";
 let tabPressCount = 0;
 let lastCompletions = [];
 
+// Registered completion specifications: command -> { flag, value }
+const completionSpecs = {};
+
 // Longest common prefix of a list of strings
 function longestCommonPrefix(strings) {
   if (strings.length === 0) return "";
@@ -424,8 +427,16 @@ rl.on("line", (command) => {
   else if (command === "complete" || command.startsWith("complete ")) {
     const args = parseCommand(command.slice(8).trim());
 
-    if (args[0] === "-p" && args[1]) {
-      console.log(`complete: ${args[1]}: no completion specification`);
+    if (args[0] === "-C" && args[1] && args[2]) {
+      // Register a completer script for a command
+      completionSpecs[args[2]] = { flag: "-C", value: args[1] };
+    } else if (args[0] === "-p" && args[1]) {
+      const spec = completionSpecs[args[1]];
+      if (spec) {
+        console.log(`complete ${spec.flag} '${spec.value}' ${args[1]}`);
+      } else {
+        console.log(`complete: ${args[1]}: no completion specification`);
+      }
     }
     rl.prompt();
   }
