@@ -29,18 +29,21 @@ function findExecutable(command) {
   return null;
 }
 
-// Parse command line with single quote support
+// Parse command line with single and double quote support
 function parseCommand(command) {
   const args = [];
   let currentArg = "";
-  let inQuotes = false;
+  let inSingleQuotes = false;
+  let inDoubleQuotes = false;
 
   for (let i = 0; i < command.length; i++) {
     const char = command[i];
 
-    if (char === "'") {
-      inQuotes = !inQuotes;
-    } else if (char === " " && !inQuotes) {
+    if (char === "'" && !inDoubleQuotes) {
+      inSingleQuotes = !inSingleQuotes;
+    } else if (char === '"' && !inSingleQuotes) {
+      inDoubleQuotes = !inDoubleQuotes;
+    } else if (char === " " && !inSingleQuotes && !inDoubleQuotes) {
       if (currentArg !== "") {
         args.push(currentArg);
         currentArg = "";
