@@ -80,19 +80,24 @@ function completer(line) {
       lastLine = line;
       return [[match.name + suffix], prefix];
     } else {
-      // Multiple matches - complete to longest common prefix if it extends
-      const lcp = longestCommonPrefix(fileCompletions.map(m => m.name));
-      if (lcp.length > prefix.length) {
-        tabPressCount = 0;
-        lastCompletions = [];
+      // Multiple matches - bell on first press, list on subsequent presses
+      tabPressCount++;
+
+      if (tabPressCount === 1) {
+        process.stdout.write("\x07");
+        lastCompletions = fileCompletions;
         lastLine = line;
-        return [[lcp], prefix];
+        return [[], line];
+      } else {
+        // Show all matches: directories with trailing /, separated by two spaces
+        const displayNames = fileCompletions
+          .map(m => m.name + (m.isDir ? "/" : ""))
+          .join("  ");
+        process.stdout.write("\n" + displayNames + "\n$ " + line);
+        lastCompletions = fileCompletions;
+        lastLine = line;
+        return [[], line];
       }
-      process.stdout.write("\x07");
-      tabPressCount = 0;
-      lastCompletions = [];
-      lastLine = line;
-      return [[], line];
     }
   }
 
