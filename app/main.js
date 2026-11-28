@@ -3,7 +3,7 @@ const readline = require("readline");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 
 // Builtin commands for completion
 const builtins = ["echo", "exit", "type", "pwd", "cd", "complete"];
@@ -54,6 +54,17 @@ function getFileCompletions(prefix) {
   }
 }
 
+// Run a registered completer script and return its stdout lines
+function runCompleterScript(scriptPath) {
+  let result = spawnSync(scriptPath, [], { encoding: "utf8" });
+  if (result.error) {
+    // Fall back to running via sh if direct execution fails
+    result = spawnSync("sh", [scriptPath], { encoding: "utf8" });
+  }
+  if (result.error || result.status !== 0) return [];
+  return result.stdout.split(/\r?\n/).filter(line => line.length > 0);
+}
+
 // Completer function for tab completion
 function completer(line) {
   // Reset tab press count if line changed
@@ -62,10 +73,53 @@ function completer(line) {
     lastCompletions = [];
   }
 
-  // If the line contains a space, complete the last word as a filename
+  // If the line contains a space, complete the last word
   const lastSpaceIndex = line.lastIndexOf(" ");
   if (lastSpaceIndex !== -1) {
     const prefix = line.slice(lastSpaceIndex + 1);
+
+    // If a completer script is registered for the command, use its output
+    const commandName = line.slice(0, lastSpaceIndex).trim().split(/\s+/)[0];
+    const spec = completionSpecs[commandName];
+    if (spec && spec.flag === "-C") {
+      const candidates = runCompleterScript(spec.value)
+        .filter(candidate => candidate.startsWith(prefix));
+      const uniqueCandidates = [...new Set(candidates)].sort();
+
+      if (uniqueCandidates.length === 1) {
+        tabPressCount = 0;
+        lastCompletions = [];
+        lastLine = line;
+        return [[uniqueCandidates[0] + " "], prefix];
+      } else if (uniqueCandidates.length > 1) {
+        const lcp = longestCommonPrefix(uniqueCandidates);
+        if (lcp.length > prefix.length) {
+          tabPressCount = 0;
+          lastCompletions = [];
+          lastLine = line;
+          return [[lcp], prefix];
+        }
+        tabPressCount++;
+        if (tabPressCount === 1) {
+          process.stdout.write("\x07");
+          lastCompletions = uniqueCandidates;
+          lastLine = line;
+          return [[], line];
+        } else {
+          process.stdout.write("\n" + uniqueCandidates.join("  ") + "\n$ " + line);
+          lastCompletions = uniqueCandidates;
+          lastLine = line;
+          return [[], line];
+        }
+      }
+
+      process.stdout.write("\x07");
+      tabPressCount = 0;
+      lastCompletions = [];
+      lastLine = line;
+      return [[], line];
+    }
+
     const fileCompletions = getFileCompletions(prefix);
 
     if (fileCompletions.length === 0) {
