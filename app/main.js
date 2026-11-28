@@ -21,6 +21,7 @@ const jobs = {};
 
 // Command history
 const commandHistory = [];
+let historyAppendedCount = 0;
 
 // Longest common prefix of a list of strings
 function longestCommonPrefix(strings) {
@@ -567,12 +568,30 @@ rl.on("line", (line) => {
   }
 
   // History builtin - list previously executed commands
-  else if (command === "history" || /^history \d+$/.test(command) || command.startsWith("history -r ") || command.startsWith("history -w ")) {
+  else if (command === "history" || /^history \d+$/.test(command) || command.startsWith("history -r ") || command.startsWith("history -w ") || command.startsWith("history -a ")) {
+    if (command.startsWith("history -a ")) {
+      // Append commands executed since the last append to the history file
+      const filePath = command.slice(11).trim();
+      try {
+        const newEntries = commandHistory.slice(historyAppendedCount);
+        let prefix = "";
+        try {
+          const existing = fs.readFileSync(filePath, "utf8");
+          if (existing.length > 0 && !existing.endsWith("\n")) prefix = "\n";
+        } catch (e) {}
+        fs.appendFileSync(filePath, prefix + newEntries.join("\n") + (newEntries.length > 0 ? "\n" : ""));
+      } catch (e) {}
+      historyAppendedCount = commandHistory.length;
+      showPrompt();
+      return;
+    }
+
     if (command.startsWith("history -w ")) {
       // Write all history entries to a file
       const filePath = command.slice(11).trim();
       try {
         fs.writeFileSync(filePath, commandHistory.join("\n") + "\n");
+        historyAppendedCount = commandHistory.length;
       } catch (e) {}
       showPrompt();
       return;
