@@ -567,7 +567,17 @@ rl.on("line", (line) => {
   }
 
   // History builtin - list previously executed commands
-  else if (command === "history" || /^history \d+$/.test(command) || command.startsWith("history -r ")) {
+  else if (command === "history" || /^history \d+$/.test(command) || command.startsWith("history -r ") || command.startsWith("history -w ")) {
+    if (command.startsWith("history -w ")) {
+      // Write all history entries to a file
+      const filePath = command.slice(11).trim();
+      try {
+        fs.writeFileSync(filePath, commandHistory.join("\n") + "\n");
+      } catch (e) {}
+      showPrompt();
+      return;
+    }
+
     if (command.startsWith("history -r ")) {
       // Read history entries from a file and append them
       const filePath = command.slice(11).trim();
