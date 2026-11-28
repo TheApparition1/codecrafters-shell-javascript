@@ -567,7 +567,20 @@ rl.on("line", (line) => {
   }
 
   // History builtin - list previously executed commands
-  else if (command === "history" || /^history \d+$/.test(command)) {
+  else if (command === "history" || /^history \d+$/.test(command) || command.startsWith("history -r ")) {
+    if (command.startsWith("history -r ")) {
+      // Read history entries from a file and append them
+      const filePath = command.slice(11).trim();
+      try {
+        const contents = fs.readFileSync(filePath, "utf8");
+        contents.split(/\r?\n/)
+          .filter(line => line.length > 0)
+          .forEach(line => commandHistory.push(line));
+      } catch (e) {}
+      showPrompt();
+      return;
+    }
+
     const limit = command === "history" ? commandHistory.length : parseInt(command.split(" ")[1], 10);
     const start = Math.max(0, commandHistory.length - limit);
     commandHistory.slice(start).forEach((cmd, index) => {
