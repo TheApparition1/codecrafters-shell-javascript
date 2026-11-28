@@ -472,6 +472,21 @@ function reapCompletedJobs() {
   }
 }
 
+// Append newly executed commands to HISTFILE
+function appendHistoryToFile() {
+  if (!process.env.HISTFILE) return;
+  const newEntries = commandHistory.slice(historyAppendedCount);
+  if (newEntries.length === 0) return;
+  try {
+    let prefix = "";
+    try {
+      const existing = fs.readFileSync(process.env.HISTFILE, "utf8");
+      if (existing.length > 0 && !existing.endsWith("\n")) prefix = "\n";
+    } catch (e) {}
+    fs.appendFileSync(process.env.HISTFILE, prefix + newEntries.join("\n") + "\n");
+  } catch (e) {}
+}
+
 // Show the prompt, reaping completed jobs first
 function showPrompt() {
   if (rl.closed) return;
@@ -480,6 +495,10 @@ function showPrompt() {
 }
 
 showPrompt();
+
+rl.on("close", () => {
+  appendHistoryToFile();
+});
 
 // Handle each line of input
 rl.on("line", (line) => {
