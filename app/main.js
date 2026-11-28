@@ -435,6 +435,7 @@ function reapCompletedJobs() {
 
 // Show the prompt, reaping completed jobs first
 function showPrompt() {
+  if (rl.closed) return;
   reapCompletedJobs();
   rl.prompt();
 }
@@ -583,6 +584,58 @@ rl.on("line", (line) => {
       }
     }
     showPrompt();
+  }
+
+  // Pipeline (external commands joined by |)
+  else if (command.includes("|")) {
+    const stages = command.split("|")
+      .map(s => parseCommand(s.trim()))
+      .filter(a => a.length > 0);
+
+    const missingStage = stages.find(a => !findExecutable(a[0]));
+    if (stages.length === 0 || missingStage) {
+      console.log(`${missingStage ? missingStage[0] : command}: command not found`);
+      showPrompt();
+    } else {
+      // Spawn each stage, piping stdout of one into stdin of the next
+      const children = [];
+      stages.forEach((args, i) => {
+        const isFirst = i === 0;
+        const isLast = i === stages.length - 1;
+        const child = spawn(args[0], args.slice(1), {
+          stdio: [
+            isFirst ? "inherit" : children[i - 1].stdout,
+            isLast ? "inherit" : "pipe",
+            "inherit"
+          ]
+        });
+        children.push(child);
+      });
+
+      const lastChild = children[children.length - 1];
+
+      if (isBackground) {
+        // Recycle job numbers: 1 if table is empty, else highest id + 1
+        const existingIds = Object.keys(jobs).map(Number);
+        const jobId = existingIds.length === 0 ? 1 : Math.max(...existingIds) + 1;
+        jobs[jobId] = { id: jobId, pid: children[0].pid, command: command, status: "Running", child: lastChild, exitCode: null };
+        console.log(`[${jobId}] ${children[0].pid}`);
+        lastChild.on("close", (code) => {
+          if (jobs[jobId]) {
+            jobs[jobId].status = "Done";
+            jobs[jobId].exitCode = code;
+          }
+        });
+        lastChild.on("error", () => {
+          if (jobs[jobId]) jobs[jobId].status = "Done";
+        });
+        showPrompt();
+      } else {
+        lastChild.on("close", () => {
+          showPrompt();
+        });
+      }
+    }
   }
 
   // External command
