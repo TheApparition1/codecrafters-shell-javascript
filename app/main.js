@@ -6,7 +6,7 @@ const os = require("os");
 const { spawn, spawnSync } = require("child_process");
 
 // Builtin commands for completion
-const builtins = ["echo", "exit", "type", "pwd", "cd", "complete", "jobs", "history"];
+const builtins = ["echo", "exit", "type", "pwd", "cd", "complete", "jobs", "history", "declare"];
 
 // State for tracking tab presses
 let lastLine = "";
@@ -558,7 +558,7 @@ rl.on("line", (line) => {
     const arg = command.slice(5);
 
     // Check if builtin
-    if (["echo", "exit", "type", "pwd", "cd", "complete", "jobs", "history"].includes(arg)) {
+    if (["echo", "exit", "type", "pwd", "cd", "complete", "jobs", "history", "declare"].includes(arg)) {
       console.log(`${arg} is a shell builtin`);
     } else {
       // Search PATH for executable
@@ -594,6 +594,11 @@ rl.on("line", (line) => {
     } catch (e) {
       console.log(`cd: ${command.slice(3)}: No such file or directory`);
     }
+    showPrompt();
+  }
+
+  // Declare builtin (behavior implemented in later stages)
+  else if (command === "declare" || command.startsWith("declare ")) {
     showPrompt();
   }
 
