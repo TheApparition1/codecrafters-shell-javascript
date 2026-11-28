@@ -404,7 +404,43 @@ function parseCommandWithRedirect(command) {
   };
 }
 
-rl.prompt();
+// Reap completed background jobs: display Done entries once, then remove them
+function reapCompletedJobs() {
+  const allJobs = Object.values(jobs).sort((a, b) => a.id - b.id);
+
+  // Refresh statuses from child process state
+  for (const job of allJobs) {
+    if (job.status === "Running" && job.child &&
+        (job.child.exitCode !== null || job.child.signalCode !== null)) {
+      job.status = "Done";
+    }
+  }
+
+  const doneJobs = allJobs.filter(job => job.status === "Done");
+  if (doneJobs.length === 0) return;
+
+  // Display Done entries with markers computed across all jobs
+  allJobs.forEach((job, index) => {
+    if (job.status !== "Done") return;
+    let marker = " ";
+    if (index === allJobs.length - 1) marker = "+";
+    else if (index === allJobs.length - 2) marker = "-";
+    console.log(`[${job.id}]${marker}  ${"Done".padEnd(24)}${job.command}`);
+  });
+
+  // Remove completed jobs from the table
+  for (const job of doneJobs) {
+    delete jobs[job.id];
+  }
+}
+
+// Show the prompt, reaping completed jobs first
+function showPrompt() {
+  reapCompletedJobs();
+  rl.prompt();
+}
+
+showPrompt();
 
 // Handle each line of input
 rl.on("line", (line) => {
@@ -451,7 +487,7 @@ rl.on("line", (line) => {
         fs.writeFileSync(errorFile, "");
       }
     }
-    rl.prompt();
+    showPrompt();
   }
 
   // Type builtin
@@ -470,13 +506,13 @@ rl.on("line", (line) => {
         console.log(`${arg}: not found`);
       }
     }
-    rl.prompt();
+    showPrompt();
   }
 
   // Pwd builtin
   else if (command === "pwd") {
     console.log(process.cwd());
-    rl.prompt();
+    showPrompt();
   }
 
   // Cd builtin
@@ -495,7 +531,7 @@ rl.on("line", (line) => {
     } catch (e) {
       console.log(`cd: ${command.slice(3)}: No such file or directory`);
     }
-    rl.prompt();
+    showPrompt();
   }
 
   // Jobs builtin - list jobs, reaping completed ones
@@ -526,7 +562,7 @@ rl.on("line", (line) => {
     for (const job of allJobs) {
       if (job.status === "Done") delete jobs[job.id];
     }
-    rl.prompt();
+    showPrompt();
   }
 
   // Complete builtin
@@ -547,7 +583,7 @@ rl.on("line", (line) => {
         console.log(`complete: ${args[1]}: no completion specification`);
       }
     }
-    rl.prompt();
+    showPrompt();
   }
 
   // External command
@@ -595,17 +631,17 @@ rl.on("line", (line) => {
         child.on("error", () => {
           if (jobs[jobId]) jobs[jobId].status = "Done";
         });
-        rl.prompt();
+        showPrompt();
       } else {
         child.on("close", () => {
           // Close all file streams
           fileStreams.forEach(stream => fs.closeSync(stream));
-          rl.prompt();
+          showPrompt();
         });
       }
     } else {
       console.log(`${command}: command not found`);
-      rl.prompt();
+      showPrompt();
     }
   }
 });
