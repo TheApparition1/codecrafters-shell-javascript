@@ -6,7 +6,7 @@ const os = require("os");
 const { spawn } = require("child_process");
 
 // Builtin commands for completion
-const builtins = ["echo", "exit"];
+const builtins = ["echo", "exit", "type", "pwd", "cd"];
 
 // State for tracking tab presses
 let lastLine = "";
@@ -28,8 +28,8 @@ function completer(line) {
   const executables = getExecutablesFromPath();
   const executableCompletions = executables.filter(cmd => cmd.startsWith(line));
 
-  // Combine both lists and sort alphabetically
-  const allCompletions = [...builtinCompletions, ...executableCompletions].sort();
+  // Combine both lists, dedupe, and sort alphabetically
+  const allCompletions = [...new Set([...builtinCompletions, ...executableCompletions])].sort();
 
   let result;
 
