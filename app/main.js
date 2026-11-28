@@ -6,7 +6,7 @@ const os = require("os");
 const { spawn, spawnSync } = require("child_process");
 
 // Builtin commands for completion
-const builtins = ["echo", "exit", "type", "pwd", "cd", "complete", "jobs"];
+const builtins = ["echo", "exit", "type", "pwd", "cd", "complete", "jobs", "history"];
 
 // State for tracking tab presses
 let lastLine = "";
@@ -18,6 +18,9 @@ const completionSpecs = {};
 
 // Background job tracking
 const jobs = {};
+
+// Command history
+const commandHistory = [];
 
 // Longest common prefix of a list of strings
 function longestCommonPrefix(strings) {
@@ -482,6 +485,11 @@ rl.on("line", (line) => {
     command = command.replace(/\s*&\s*$/, "").trim();
   }
 
+  // Record command in history
+  if (command.length > 0) {
+    commandHistory.push(command);
+  }
+
   // Exit builtin
   if (command === "exit") {
     rl.close();
@@ -519,7 +527,7 @@ rl.on("line", (line) => {
     const arg = command.slice(5);
 
     // Check if builtin
-    if (["echo", "exit", "type", "pwd", "cd", "complete", "jobs"].includes(arg)) {
+    if (["echo", "exit", "type", "pwd", "cd", "complete", "jobs", "history"].includes(arg)) {
       console.log(`${arg} is a shell builtin`);
     } else {
       // Search PATH for executable
@@ -555,6 +563,14 @@ rl.on("line", (line) => {
     } catch (e) {
       console.log(`cd: ${command.slice(3)}: No such file or directory`);
     }
+    showPrompt();
+  }
+
+  // History builtin - list previously executed commands
+  else if (command === "history") {
+    commandHistory.forEach((cmd, index) => {
+      console.log(`${String(index + 1).padStart(5)}  ${cmd}`);
+    });
     showPrompt();
   }
 
