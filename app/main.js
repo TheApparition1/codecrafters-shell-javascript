@@ -23,6 +23,9 @@ const jobs = {};
 const commandHistory = [];
 let historyAppendedCount = 0;
 
+// Shell variables
+const shellVariables = {};
+
 // Load history from HISTFILE on startup
 if (process.env.HISTFILE) {
   try {
@@ -597,8 +600,26 @@ rl.on("line", (line) => {
     showPrompt();
   }
 
-  // Declare builtin (behavior implemented in later stages)
+  // Declare builtin - create/inspect shell variables
   else if (command === "declare" || command.startsWith("declare ")) {
+    const args = parseCommand(command.slice(8).trim());
+
+    if (args[0] === "-p") {
+      for (const name of args.slice(1)) {
+        if (shellVariables[name] !== undefined) {
+          console.log(`declare -- ${name}="${shellVariables[name]}"`);
+        } else {
+          console.log(`declare: ${name}: not found`);
+        }
+      }
+    } else {
+      for (const arg of args) {
+        const eq = arg.indexOf("=");
+        if (eq > 0) {
+          shellVariables[arg.slice(0, eq)] = arg.slice(eq + 1);
+        }
+      }
+    }
     showPrompt();
   }
 
