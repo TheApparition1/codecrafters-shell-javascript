@@ -49,6 +49,18 @@ function parseCommand(command) {
         currentArg += command[i + 1];
         i++;
       }
+    } else if (char === "\\" && inDoubleQuotes) {
+      // Backslash inside double quotes - only escape ", \, $, `, newline
+      if (i + 1 < command.length) {
+        const nextChar = command[i + 1];
+        if (nextChar === '"' || nextChar === "\\") {
+          currentArg += nextChar;
+          i++;
+        } else {
+          // For other characters, keep the backslash literal
+          currentArg += char;
+        }
+      }
     } else if (char === " " && !inSingleQuotes && !inDoubleQuotes) {
       if (currentArg !== "") {
         args.push(currentArg);
