@@ -669,7 +669,7 @@ rl.on("line", (line) => {
         const jobChild = externalChildren[externalChildren.length - 1] || { exitCode: 0, signalCode: null };
         jobs[jobId] = { id: jobId, pid: externalChildren.length > 0 ? externalChildren[0].pid : process.pid, command: command, status: "Running", child: jobChild, exitCode: null };
         console.log(`[${jobId}] ${jobs[jobId].pid}`);
-        jobChild.on("close", (code) => {
+        jobChild.on("exit", (code) => {
           if (jobs[jobId]) {
             jobs[jobId].status = "Done";
             jobs[jobId].exitCode = code;
@@ -683,9 +683,10 @@ rl.on("line", (line) => {
         showPrompt();
       } else {
         // Wait for all external commands in the pipeline to finish
+        // (use 'exit' since 'close' may not fire for piped stdout streams)
         let remaining = externalChildren.length;
         externalChildren.forEach(child => {
-          child.on("close", () => {
+          child.on("exit", () => {
             remaining--;
             if (remaining === 0) showPrompt();
           });
