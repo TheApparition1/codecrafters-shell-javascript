@@ -29,7 +29,7 @@ function findExecutable(command) {
   return null;
 }
 
-// Parse command line with single and double quote support
+// Parse command line with single, double quote, and backslash support
 function parseCommand(command) {
   const args = [];
   let currentArg = "";
@@ -43,6 +43,12 @@ function parseCommand(command) {
       inSingleQuotes = !inSingleQuotes;
     } else if (char === '"' && !inSingleQuotes) {
       inDoubleQuotes = !inDoubleQuotes;
+    } else if (char === "\\" && !inSingleQuotes && !inDoubleQuotes) {
+      // Backslash escaping outside quotes - skip backslash, take next char literally
+      if (i + 1 < command.length) {
+        currentArg += command[i + 1];
+        i++;
+      }
     } else if (char === " " && !inSingleQuotes && !inDoubleQuotes) {
       if (currentArg !== "") {
         args.push(currentArg);
