@@ -498,8 +498,19 @@ rl.on("line", (line) => {
     rl.prompt();
   }
 
-  // Jobs builtin (empty implementation for now)
+  // Jobs builtin - list running background jobs
   else if (command === "jobs") {
+    const runningJobs = Object.values(jobs)
+      .filter(job => job.status === "Running")
+      .sort((a, b) => a.id - b.id);
+
+    runningJobs.forEach((job, index) => {
+      // Most recent job gets '+', second most recent gets '-', others get ' '
+      let marker = " ";
+      if (index === runningJobs.length - 1) marker = "+";
+      else if (index === runningJobs.length - 2) marker = "-";
+      console.log(`[${job.id}]${marker}  ${job.status.padEnd(24)}${job.command} &`);
+    });
     rl.prompt();
   }
 
