@@ -79,6 +79,43 @@ function parseCommand(command) {
   return args;
 }
 
+// Parse command line with output redirection support
+function parseCommandWithRedirect(command) {
+  let outputFile = null;
+  let commandPart = command;
+  let inSingleQuotes = false;
+  let inDoubleQuotes = false;
+
+  for (let i = 0; i < command.length; i++) {
+    const char = command[i];
+
+    if (char === "'" && !inDoubleQuotes) {
+      inSingleQuotes = !inSingleQuotes;
+    } else if (char === '"' && !inSingleQuotes) {
+      inDoubleQuotes = !inDoubleQuotes;
+    } else if (!inSingleQuotes && !inDoubleQuotes) {
+      // Check for > or 1> outside quotes
+      if (char === ">") {
+        let startIndex = i;
+        if (i > 0 && command[i - 1] === "1") {
+          startIndex = i - 1;
+        }
+
+        commandPart = command.slice(0, startIndex).trim();
+        const afterRedirect = command.slice(i + 1).trim();
+        const afterArgs = parseCommand(afterRedirect);
+        outputFile = afterArgs[0] || null;
+        break;
+      }
+    }
+  }
+
+  return {
+    args: parseCommand(commandPart),
+    outputFile: outputFile
+  };
+}
+
 rl.prompt();
 
 // Handle each line of input
@@ -92,8 +129,14 @@ rl.on("line", (command) => {
 
   // Echo builtin
   else if (command.startsWith("echo ")) {
-    const args = parseCommand(command.slice(5));
-    console.log(args.join(" "));
+    const { args, outputFile } = parseCommandWithRedirect(command.slice(5));
+    const output = args.join(" ");
+
+    if (outputFile) {
+      fs.writeFileSync(outputFile, output + "\n");
+    } else {
+      console.log(output);
+    }
     rl.prompt();
   }
 
@@ -143,15 +186,26 @@ rl.on("line", (command) => {
 
   // External command
   else {
-    const args = parseCommand(command);
+    const { args, outputFile } = parseCommandWithRedirect(command);
     const cmd = args[0];
     const cmdArgs = args.slice(1);
 
     const fullPath = findExecutable(cmd);
     if (fullPath) {
       // Spawn the process with the command name (not full path) and arguments
-      const child = spawn(cmd, cmdArgs, { stdio: "inherit" });
+      let stdioConfig = ["inherit", "inherit", "inherit"];
+
+      if (outputFile) {
+        // Redirect stdout to file, keep stderr to terminal
+        const fileStream = fs.openSync(outputFile, "w");
+        stdioConfig = ["inherit", fileStream, "inherit"];
+      }
+
+      const child = spawn(cmd, cmdArgs, { stdio: stdioConfig });
       child.on("close", () => {
+        if (outputFile) {
+          fs.closeSync(stdioConfig[1]);
+        }
         rl.prompt();
       });
     } else {
