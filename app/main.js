@@ -492,6 +492,9 @@ rl.on("line", (command) => {
     if (args[0] === "-C" && args[1] && args[2]) {
       // Register a completer script for a command
       completionSpecs[args[2]] = { flag: "-C", value: args[1] };
+    } else if (args[0] === "-r" && args[1]) {
+      // Unregister any completion for a command
+      delete completionSpecs[args[1]];
     } else if (args[0] === "-p" && args[1]) {
       const spec = completionSpecs[args[1]];
       if (spec) {
