@@ -616,7 +616,12 @@ rl.on("line", (line) => {
       for (const arg of args) {
         const eq = arg.indexOf("=");
         if (eq > 0) {
-          shellVariables[arg.slice(0, eq)] = arg.slice(eq + 1);
+          const name = arg.slice(0, eq);
+          if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+            shellVariables[name] = arg.slice(eq + 1);
+          } else {
+            console.log(`declare: \`${arg}': not a valid identifier`);
+          }
         }
       }
     }
