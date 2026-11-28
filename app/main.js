@@ -29,6 +29,35 @@ function findExecutable(command) {
   return null;
 }
 
+// Parse command line with single quote support
+function parseCommand(command) {
+  const args = [];
+  let currentArg = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < command.length; i++) {
+    const char = command[i];
+
+    if (char === "'") {
+      inQuotes = !inQuotes;
+    } else if (char === " " && !inQuotes) {
+      if (currentArg !== "") {
+        args.push(currentArg);
+        currentArg = "";
+      }
+    } else {
+      currentArg += char;
+    }
+  }
+
+  // Push the last argument
+  if (currentArg !== "") {
+    args.push(currentArg);
+  }
+
+  return args;
+}
+
 rl.prompt();
 
 // Handle each line of input
@@ -42,7 +71,8 @@ rl.on("line", (command) => {
 
   // Echo builtin
   else if (command.startsWith("echo ")) {
-    console.log(command.slice(5));
+    const args = parseCommand(command.slice(5));
+    console.log(args.join(" "));
     rl.prompt();
   }
 
@@ -92,7 +122,7 @@ rl.on("line", (command) => {
 
   // External command
   else {
-    const args = command.split(" ");
+    const args = parseCommand(command);
     const cmd = args[0];
     const cmdArgs = args.slice(1);
 
