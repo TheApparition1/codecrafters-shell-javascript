@@ -75,7 +75,9 @@ rl.on("line", (command) => {
     const dir = command.slice(3);
 
     try {
-      process.chdir(dir);
+      // Resolve relative paths and change directory
+      const resolvedPath = path.resolve(dir);
+      process.chdir(resolvedPath);
     } catch (e) {
       console.log(`cd: ${dir}: No such file or directory`);
     }
